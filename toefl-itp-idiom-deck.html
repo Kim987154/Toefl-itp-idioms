@@ -1,0 +1,765 @@
+<div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 720px; margin: 0 auto; background: #F7F4EC; padding: 2rem 1.5rem 3rem; border-radius: 4px; color: #1F2B47;">
+
+<style>
+  #idiom-app * { box-sizing: border-box; }
+  #idiom-app { position: relative; }
+  .deck-header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    border-bottom: 2px solid #1F2B47; padding-bottom: 12px; margin-bottom: 4px;
+  }
+  .deck-title {
+    font-family: 'Lora', Georgia, serif; font-weight: 600; font-size: 26px; margin: 0; letter-spacing: -0.01em;
+  }
+  .deck-sub { font-size: 13px; color: #6B7280; margin-top: 4px; }
+  .day-tab {
+    font-family: 'Courier New', monospace; font-size: 12px; letter-spacing: 0.06em;
+    background: #1F2B47; color: #F7F4EC; padding: 5px 10px; border-radius: 3px; white-space: nowrap;
+  }
+  .progress-row { display: flex; align-items: center; gap: 10px; margin: 14px 0 22px; }
+  .progress-track { flex: 1; height: 6px; background: #E3DECF; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #B8472A; transition: width 0.3s ease; }
+  .progress-label { font-size: 12px; color: #6B7280; font-family: 'Courier New', monospace; min-width: 54px; text-align: right; }
+  .nav-row { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .nav-btn {
+    font-family: 'Inter', sans-serif; font-size: 12px; padding: 6px 12px; border-radius: 16px;
+    border: 1px solid #1F2B47; background: transparent; color: #1F2B47; cursor: pointer;
+  }
+  .nav-btn.active { background: #1F2B47; color: #F7F4EC; }
+  .card-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .idiom-card {
+    background: #FFFDF8; border: 1px solid #DCD6C5; border-left: 4px solid #1F2B47;
+    border-radius: 6px; padding: 14px 16px; cursor: pointer; transition: border-color 0.15s ease;
+    position: relative;
+  }
+  .idiom-card.known { border-left-color: #4C7A5E; opacity: 0.6; }
+  .idiom-card .num {
+    font-family: 'Courier New', monospace; font-size: 11px; color: #B8B2A0; position: absolute; top: 12px; right: 14px;
+  }
+  .idiom-headline {
+    font-family: 'Lora', Georgia, serif; font-size: 17px; font-weight: 600; margin: 0 0 4px; padding-right: 28px;
+  }
+  .idiom-meaning { font-size: 14px; color: #3A3F4B; margin: 0 0 6px; display: none; }
+  .idiom-example { font-size: 13px; color: #6B7280; font-style: italic; margin: 0; display: none; }
+  .idiom-card.flipped .idiom-meaning,
+  .idiom-card.flipped .idiom-example { display: block; }
+  .idiom-card.flipped .idiom-headline { color: #B8472A; }
+  .hint { font-size: 12px; color: #B8B2A0; margin: 0; }
+  .idiom-card.flipped .hint { display: none; }
+  .mark-btn {
+    margin-top: 8px; font-size: 11px; padding: 3px 10px; border-radius: 12px;
+    border: 1px solid #4C7A5E; background: #fff; color: #4C7A5E; cursor: pointer; display: none;
+  }
+  .idiom-card.flipped .mark-btn { display: inline-block; }
+  .idiom-card.known .mark-btn { background: #4C7A5E; color: #fff; }
+  .footer-row { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+  .reset-link { font-size: 12px; color: #B8472A; cursor: pointer; background: none; border: none; text-decoration: underline; }
+  .loading-msg { font-size: 13px; color: #6B7280; padding: 20px 0; }
+</style>
+
+<div id="idiom-app">
+  <div class="loading-msg" id="loading">단어장을 불러오는 중...</div>
+</div>
+
+<script>
+(function() {
+
+  const IDIOMS = [
+    {i:"hit the books", m:"열심히 공부하다", e:"I have to hit the books tonight; the exam is tomorrow."},
+    {i:"cut corners", m:"(비용/시간을 아끼려고) 대충 하다", e:"The contractor cut corners and the roof leaked."},
+    {i:"burn the midnight oil", m:"밤늦게까지 일/공부하다", e:"She burned the midnight oil to finish her thesis."},
+    {i:"up in the air", m:"아직 정해지지 않은", e:"Our travel plans are still up in the air."},
+    {i:"get cold feet", m:"막판에 겁이 나다, 주저하다", e:"He got cold feet right before the wedding."},
+    {i:"once in a blue moon", m:"아주 가끔", e:"We only eat out once in a blue moon."},
+    {i:"on the ball", m:"민첩하고 유능한", e:"The new assistant is really on the ball."},
+    {i:"miss the boat", m:"기회를 놓치다", e:"If you don't register today, you'll miss the boat."},
+    {i:"under the weather", m:"몸이 좀 안 좋은", e:"I'm feeling a bit under the weather today."},
+    {i:"break the ice", m:"어색함을 깨다", e:"He told a joke to break the ice at the meeting."},
+    {i:"piece of cake", m:"식은 죽 먹기", e:"Don't worry, the test was a piece of cake."},
+    {i:"let the cat out of the bag", m:"비밀을 누설하다", e:"She let the cat out of the bag about the surprise party."},
+    {i:"hit the sack", m:"잠자리에 들다", e:"It's late, I'm going to hit the sack."},
+    {i:"cost an arm and a leg", m:"매우 비싸다", e:"That laptop cost an arm and a leg."},
+    {i:"back to the drawing board", m:"처음부터 다시 시작하다", e:"The plan failed, so it's back to the drawing board."},
+    {i:"bite the bullet", m:"힘든 일을 용감하게 받아들이다", e:"I decided to bite the bullet and apologize first."},
+    {i:"call it a day", m:"오늘 일을 끝내다", e:"Let's call it a day and continue tomorrow."},
+    {i:"get the ball rolling", m:"일을 시작하다", e:"Let's get the ball rolling on the project."},
+    {i:"in the same boat", m:"같은 처지인", e:"Don't worry, we're all in the same boat."},
+    {i:"keep an eye on", m:"주의 깊게 지켜보다", e:"Could you keep an eye on my bag for a second?"},
+    {i:"on thin ice", m:"위태로운 상황에 있는", e:"He's on thin ice after missing another deadline."},
+    {i:"pull yourself together", m:"마음을 가다듬다, 진정하다", e:"Pull yourself together, we need to focus."},
+    {i:"speak of the devil", m:"호랑이도 제 말 하면 온다", e:"Speak of the devil, here she comes now."},
+    {i:"the ball is in your court", m:"이제 네 차례/결정이다", e:"I've made my offer; the ball is in your court."},
+    {i:"throw in the towel", m:"포기하다", e:"After three failed attempts, he threw in the towel."},
+    {i:"under the table", m:"은밀하게, 불법적으로", e:"He was paid under the table for the job."},
+    {i:"a blessing in disguise", m:"전화위복", e:"Losing that job was a blessing in disguise."},
+    {i:"add insult to injury", m:"엎친 데 덮친 격", e:"To add insult to injury, it started raining too."},
+    {i:"at the drop of a hat", m:"즉시, 망설임 없이", e:"He'll help you at the drop of a hat."},
+    {i:"barking up the wrong tree", m:"엉뚱한 사람/방향을 의심하다", e:"If you think I did it, you're barking up the wrong tree."},
+    {i:"beat around the bush", m:"빙빙 돌려 말하다", e:"Stop beating around the bush and tell me what happened."},
+    {i:"better late than never", m:"늦더라도 안 하는 것보다 낫다", e:"He finally apologized — better late than never."},
+    {i:"bite off more than you can chew", m:"감당 못 할 일을 떠맡다", e:"Taking five classes was biting off more than I could chew."},
+    {i:"burn bridges", m:"관계를 완전히 끊다", e:"Don't burn bridges with your old coworkers."},
+    {i:"by the skin of your teeth", m:"간신히, 가까스로", e:"We caught the flight by the skin of our teeth."},
+    {i:"caught between two stools", m:"둘 중 하나를 선택 못 해 곤란한", e:"He was caught between two stools, unable to pick a major."},
+    {i:"cut to the chase", m:"본론으로 들어가다", e:"Let's cut to the chase and discuss the budget."},
+    {i:"a dime a dozen", m:"흔해 빠진", e:"Coffee shops are a dime a dozen downtown."},
+    {i:"drive someone up the wall", m:"몹시 짜증나게 하다", e:"That noise is driving me up the wall."},
+    {i:"easy does it", m:"천천히 조심해서 해", e:"Easy does it — the glass is fragile."},
+    {i:"every cloud has a silver lining", m:"고생 끝에 낙이 온다", e:"Every cloud has a silver lining, so don't give up."},
+    {i:"face the music", m:"결과를 직시하다", e:"It's time to face the music and admit the mistake."},
+    {i:"fit as a fiddle", m:"매우 건강한", e:"At 80, my grandfather is still fit as a fiddle."},
+    {i:"get out of hand", m:"통제 불능이 되다", e:"The party got out of hand and the neighbors complained."},
+    {i:"get the hang of", m:"요령을 익히다", e:"It took a while, but I finally got the hang of skiing."},
+    {i:"give someone the cold shoulder", m:"냉대하다, 무시하다", e:"She gave him the cold shoulder after the argument."},
+    {i:"go back to square one", m:"처음부터 다시 시작하다", e:"The funding fell through, so we're back to square one."},
+    {i:"go the extra mile", m:"기대 이상으로 노력하다", e:"Our teacher always goes the extra mile for students."},
+    {i:"hang in there", m:"포기하지 말고 견뎌라", e:"Hang in there, the exam will be over soon."},
+    {i:"hit the nail on the head", m:"정확히 맞는 말을 하다", e:"You hit the nail on the head with that explanation."},
+    {i:"hold your horses", m:"서두르지 마라", e:"Hold your horses, we still need to check the details."},
+    {i:"in hot water", m:"곤경에 처한", e:"He's in hot water for missing the deadline."},
+    {i:"in the long run", m:"결국에는, 장기적으로", e:"Saving now will pay off in the long run."},
+    {i:"it's not rocket science", m:"그렇게 어려운 일이 아니다", e:"Setting up the printer isn't rocket science."},
+    {i:"jump on the bandwagon", m:"유행에 편승하다", e:"Everyone jumped on the bandwagon after the trend started."},
+    {i:"keep your chin up", m:"기운 내라, 긍정적으로 생각해라", e:"Keep your chin up, things will get better."},
+    {i:"kill two birds with one stone", m:"일석이조", e:"By biking to work, I kill two birds with one stone."},
+    {i:"the last straw", m:"한계에 다다르게 한 마지막 사건", e:"His third late arrival was the last straw for the manager."},
+    {i:"let bygones be bygones", m:"지난 일은 잊자", e:"They decided to let bygones be bygones and reconcile."},
+    {i:"make a long story short", m:"간단히 말하면", e:"To make a long story short, we missed the train."},
+    {i:"miss the point", m:"요점을 놓치다", e:"I think you're missing the point of the article."},
+    {i:"no pain, no gain", m:"고통 없이는 얻는 것도 없다", e:"Training is hard, but no pain, no gain."},
+    {i:"on cloud nine", m:"매우 행복한", e:"She was on cloud nine after getting accepted."},
+    {i:"on the fence", m:"결정을 못 내린, 망설이는", e:"I'm still on the fence about which university to choose."},
+    {i:"out of the blue", m:"갑자기, 예상치 못하게", e:"He called me out of the blue after years of silence."},
+    {i:"par for the course", m:"예상되는 일, 흔한 일", e:"Delays are par for the course during construction season."},
+    {i:"pull someone's leg", m:"놀리다, 농담하다", e:"Relax, I was just pulling your leg."},
+    {i:"put all your eggs in one basket", m:"한 가지에 모든 것을 걸다", e:"Don't put all your eggs in one basket — apply to several schools."},
+    {i:"raining cats and dogs", m:"비가 억수같이 오는", e:"We stayed inside because it was raining cats and dogs."},
+    {i:"read between the lines", m:"숨은 의미를 파악하다", e:"You need to read between the lines to understand his email."},
+    {i:"ring a bell", m:"낯이 익다, 들어본 적 있는 것 같다", e:"That name doesn't ring a bell for me."},
+    {i:"rule of thumb", m:"경험적으로 통하는 원칙", e:"As a rule of thumb, review notes within 24 hours."},
+    {i:"see eye to eye", m:"의견이 일치하다", e:"They finally saw eye to eye on the project plan."},
+    {i:"sit on the fence", m:"중립을 지키다, 결정을 미루다", e:"He keeps sitting on the fence instead of choosing a side."},
+    {i:"spill the beans", m:"비밀을 누설하다", e:"Someone spilled the beans about the surprise trip."},
+    {i:"steal someone's thunder", m:"공로를 가로채다", e:"She felt he stole her thunder by announcing the news first."},
+    {i:"take it with a grain of salt", m:"곧이곧대로 믿지 않다", e:"Take his promises with a grain of salt."},
+    {i:"the best of both worlds", m:"두 가지 장점을 다 가진", e:"Working remotely gives her the best of both worlds."},
+    {i:"through thick and thin", m:"좋을 때나 나쁠 때나", e:"They stayed friends through thick and thin."},
+    {i:"time flies", m:"시간이 빨리 간다", e:"Time flies when you're having fun."},
+    {i:"to make matters worse", m:"설상가상으로", e:"To make matters worse, the train was also delayed."},
+    {i:"turn a blind eye", m:"못 본 척하다, 묵인하다", e:"The manager turned a blind eye to the minor mistakes."},
+    {i:"under the gun", m:"압박을 받는, 시간에 쫓기는", e:"We're under the gun to finish the report by noon."},
+    {i:"up to par", m:"기준에 부합하는", e:"His recent work hasn't been up to par."},
+    {i:"when pigs fly", m:"절대 그럴 리 없는", e:"He'll clean his room when pigs fly."},
+    {i:"wrap your head around", m:"이해하다, 받아들이다", e:"I still can't wrap my head around the new policy."},
+    {i:"you can say that again", m:"전적으로 동의한다", e:"\"That exam was tough.\" \"You can say that again.\""},
+    {i:"against the clock", m:"시간에 쫓겨서", e:"We worked against the clock to finish the proposal."},
+    {i:"ahead of the curve", m:"남보다 앞서가는", e:"The company stayed ahead of the curve with new technology."},
+    {i:"all ears", m:"열심히 듣는 중인", e:"Go ahead, I'm all ears."},
+    {i:"at all costs", m:"어떤 대가를 치르더라도", e:"We must avoid delays at all costs."},
+    {i:"ballpark figure", m:"대략적인 수치", e:"Can you give me a ballpark figure for the cost?"},
+    {i:"beat the clock", m:"마감 전에 끝내다", e:"The team worked hard to beat the clock."},
+    {i:"behind the times", m:"시대에 뒤떨어진", e:"His teaching methods are a bit behind the times."},
+    {i:"bend over backwards", m:"무리해서라도 도와주다", e:"She bends over backwards to help her students."},
+    {i:"bite the dust", m:"실패하다, 망하다", e:"Another small business bit the dust this year."},
+    {i:"blow off steam", m:"스트레스를 풀다", e:"He goes for a run to blow off steam."},
+    {i:"break a leg", m:"행운을 빈다", e:"Break a leg at your presentation tomorrow!"},
+    {i:"break new ground", m:"새로운 것을 시도하다, 혁신하다", e:"The research broke new ground in the field."},
+    {i:"bring to the table", m:"기여할 수 있는 것을 제공하다", e:"She brings a lot of experience to the table."},
+    {i:"brush up on", m:"복습하다", e:"I need to brush up on my grammar before the test."},
+    {i:"by and large", m:"대체로", e:"By and large, the students did well on the exam."},
+    {i:"call the shots", m:"결정권을 갖다", e:"As the manager, she calls the shots."},
+    {i:"catch someone off guard", m:"허를 찌르다, 놀라게 하다", e:"The pop quiz caught everyone off guard."},
+    {i:"a chip on your shoulder", m:"불만/원한을 품고 있는", e:"He's had a chip on his shoulder since being passed over for the promotion."},
+    {i:"a clean slate", m:"새 출발", e:"Moving to a new city gave her a clean slate."},
+    {i:"a close call", m:"위기일발, 아슬아슬한 상황", e:"That was a close call; we almost missed the deadline."},
+    {i:"come rain or shine", m:"어떤 상황에서도", e:"He jogs every morning, come rain or shine."},
+    {i:"cross that bridge when you come to it", m:"닥치면 그때 해결하자", e:"We'll cross that bridge when we come to it."},
+    {i:"cut someone some slack", m:"너그럽게 봐주다", e:"Cut him some slack, he's new to the team."},
+    {i:"play devil's advocate", m:"일부러 반대 입장을 취하다", e:"Let me play devil's advocate for a moment."},
+    {i:"down to the wire", m:"막판까지, 마지막 순간까지", e:"The negotiations went down to the wire."},
+    {i:"draw the line", m:"선을 긋다, 한계를 정하다", e:"I draw the line at working on weekends."},
+    {i:"drop the ball", m:"실수하다, 일을 망치다", e:"The organizer dropped the ball on the venue booking."},
+    {i:"the elephant in the room", m:"모두가 알지만 말하지 않는 문제", e:"No one mentioned the budget cuts — the elephant in the room."},
+    {i:"a fish out of water", m:"낯선 환경에서 불편해하는 사람", e:"At the formal dinner, he felt like a fish out of water."},
+    {i:"food for thought", m:"생각해 볼 거리", e:"That lecture gave us a lot of food for thought."},
+    {i:"get a taste of your own medicine", m:"자업자득을 당하다", e:"He finally got a taste of his own medicine."},
+    {i:"get the green light", m:"승인을 받다", e:"The project finally got the green light from the board."},
+    {i:"go down in flames", m:"완전히 실패하다", e:"The proposal went down in flames at the meeting."},
+    {i:"have your hands full", m:"매우 바쁜", e:"With three kids, she really has her hands full."},
+    {i:"hit the ground running", m:"시작하자마자 빠르게 적응하다", e:"The new intern hit the ground running."},
+    {i:"in a nutshell", m:"한마디로, 요약하면", e:"In a nutshell, the project was a success."},
+    {i:"jump the gun", m:"성급하게 행동하다", e:"Don't jump the gun before we have all the facts."},
+    {i:"keep something under wraps", m:"비밀로 하다", e:"The company kept the new product under wraps."},
+    {i:"learn the ropes", m:"요령을 배우다", e:"It takes a few weeks to learn the ropes here."},
+    {i:"let off steam", m:"화/스트레스를 풀다", e:"They played sports to let off steam after exams."},
+    {i:"on the same page", m:"같은 생각/이해를 공유하는", e:"Let's make sure everyone is on the same page."},
+    {i:"out of the woods", m:"위기를 벗어난", e:"The patient is finally out of the woods."},
+    {i:"play it by ear", m:"상황 봐가며 결정하다", e:"We don't have a fixed plan; let's play it by ear."},
+    {i:"the proof is in the pudding", m:"결과를 봐야 안다", e:"He claims it works, but the proof is in the pudding."},
+    {i:"shoot yourself in the foot", m:"자충수를 두다", e:"By lying on his resume, he shot himself in the foot."},
+    {i:"take the bull by the horns", m:"문제에 정면으로 맞서다", e:"She decided to take the bull by the horns and confront the issue."},
+    {i:"on the right track", m:"제대로 하고 있는", e:"Your research is definitely on the right track."},
+    {i:"go cold turkey", m:"단번에 완전히 끊다", e:"He went cold turkey on caffeine last month."},
+    {i:"the writing is on the wall", m:"불길한 징조가 분명한", e:"With sales dropping, the writing was on the wall for the store."},
+    {i:"a far cry from", m:"전혀 다른", e:"This neighborhood is a far cry from what it used to be."},
+    {i:"a grain of truth", m:"일말의 진실", e:"There's a grain of truth in what he said."},
+    {i:"a leopard can't change its spots", m:"사람의 본성은 변하지 않는다", e:"He promised to change, but a leopard can't change its spots."},
+    {i:"a needle in a haystack", m:"찾기 매우 어려운 것", e:"Finding that file in the archive is like looking for a needle in a haystack."},
+    {i:"a penny for your thoughts", m:"무슨 생각해?", e:"You're quiet today — a penny for your thoughts?"},
+    {i:"a picture is worth a thousand words", m:"백문이 불여일견", e:"The chart explained it better than any text; a picture is worth a thousand words."},
+    {i:"add fuel to the fire", m:"상황을 악화시키다", e:"His comment only added fuel to the fire."},
+    {i:"apples and oranges", m:"비교가 안 되는 것들", e:"Comparing the two majors is like comparing apples and oranges."},
+    {i:"as the crow flies", m:"직선거리로", e:"The store is two miles away as the crow flies."},
+    {i:"back the wrong horse", m:"잘못된 쪽을 지지하다", e:"Investors who backed the wrong horse lost a lot of money."},
+    {i:"beating a dead horse", m:"헛된 노력을 반복하다", e:"Arguing about it now is just beating a dead horse."},
+    {i:"behind closed doors", m:"비공개로", e:"The decision was made behind closed doors."},
+    {i:"bend the rules", m:"규칙을 융통성 있게 적용하다", e:"The teacher bent the rules for the late submission."},
+    {i:"the best thing since sliced bread", m:"최고의 것", e:"She thinks this new app is the best thing since sliced bread."},
+    {i:"between a rock and a hard place", m:"진퇴양난", e:"He was between a rock and a hard place, unsure which offer to accept."},
+    {i:"bigger fish to fry", m:"더 중요한 일이 있는", e:"I don't have time for this; I've got bigger fish to fry."},
+    {i:"a bird's eye view", m:"조감도, 전체적인 시각", e:"The report gives a bird's eye view of the whole industry."},
+    {i:"birds of a feather flock together", m:"유유상종", e:"They became friends instantly; birds of a feather flock together."},
+    {i:"bite your tongue", m:"하고 싶은 말을 참다", e:"I had to bite my tongue during the meeting."},
+    {i:"blow your own horn", m:"자화자찬하다", e:"He's always blowing his own horn about his achievements."},
+    {i:"break even", m:"본전치기 하다", e:"The company finally broke even this quarter."},
+    {i:"break the bank", m:"큰돈이 들다", e:"A nice dinner out won't break the bank."},
+    {i:"bring home the bacon", m:"생계를 책임지다", e:"Both parents work to bring home the bacon."},
+    {i:"burn the candle at both ends", m:"무리하게 일하다", e:"She's been burning the candle at both ends preparing for finals."},
+    {i:"butterflies in your stomach", m:"긴장되다", e:"I had butterflies in my stomach before the interview."},
+    {i:"by a long shot", m:"큰 차이로", e:"He's not the best candidate, not by a long shot."},
+    {i:"by all means", m:"그럼요, 물론", e:"By all means, take as much time as you need."},
+    {i:"by the book", m:"규정대로", e:"The new manager does everything by the book."},
+    {i:"call a spade a spade", m:"직설적으로 말하다", e:"Let's call a spade a spade: the project failed."},
+    {i:"don't judge a book by its cover", m:"외모로 판단하지 마라", e:"He looks intimidating, but don't judge a book by its cover."},
+    {i:"caught red-handed", m:"현행범으로 잡힌", e:"The thief was caught red-handed."},
+    {i:"clear the air", m:"오해를 풀다", e:"They talked it out to clear the air."},
+    {i:"close but no cigar", m:"거의 다 됐지만 실패한", e:"Your answer was close but no cigar."},
+    {i:"come full circle", m:"제자리로 돌아오다", e:"After years abroad, his career came full circle."},
+    {i:"come hell or high water", m:"무슨 일이 있어도", e:"I'll finish this report, come hell or high water."},
+    {i:"come to terms with", m:"받아들이다", e:"She finally came to terms with the loss."},
+    {i:"count your chickens before they hatch", m:"김칫국부터 마시다", e:"Don't count your chickens before they hatch; the deal isn't signed yet."},
+    {i:"cry over spilled milk", m:"이미 엎질러진 물", e:"There's no use crying over spilled milk now."},
+    {i:"cut someone off", m:"말을 끊다", e:"She cut him off before he could finish."},
+    {i:"dead set against", m:"강력히 반대하는", e:"He's dead set against the new policy."},
+    {i:"deal with the cards you're dealt", m:"주어진 상황에 최선을 다하다", e:"You have to deal with the cards you're dealt."},
+    {i:"dig your heels in", m:"고집을 부리다", e:"He dug his heels in and refused to compromise."},
+    {i:"dot the i's and cross the t's", m:"꼼꼼하게 마무리하다", e:"Make sure to dot the i's and cross the t's before submitting."},
+    {i:"down in the dumps", m:"우울한", e:"She's been down in the dumps since the breakup."},
+    {i:"down to earth", m:"소탈한, 현실적인", e:"Despite his success, he's very down to earth."},
+    {i:"drag your feet", m:"일을 질질 끌다", e:"The committee is dragging its feet on the decision."},
+    {i:"draw a blank", m:"기억이 안 나다", e:"I drew a blank when asked for his name."},
+    {i:"drive a hard bargain", m:"협상을 빡빡하게 하다", e:"The seller drove a hard bargain."},
+    {i:"drop everything", m:"하던 일을 다 멈추다", e:"She dropped everything to help her friend."},
+    {i:"a drop in the bucket", m:"새 발의 피", e:"The donation was just a drop in the bucket."},
+    {i:"eat your words", m:"한 말을 취소하다", e:"He had to eat his words after being proven wrong."},
+    {i:"fall through the cracks", m:"누락되다", e:"Some students fall through the cracks in large classes."},
+    {i:"far and wide", m:"널리, 곳곳에", e:"News of the discovery spread far and wide."},
+    {i:"feel it in your bones", m:"직감하다", e:"I feel it in my bones that we'll win."},
+    {i:"fight tooth and nail", m:"필사적으로 싸우다", e:"They fought tooth and nail to save the company."},
+    {i:"fill someone's shoes", m:"후임을 잘 해내다", e:"It will be hard to fill her shoes."},
+    {i:"find your feet", m:"적응하다", e:"It took him a month to find his feet in the new job."},
+    {i:"follow in someone's footsteps", m:"발자취를 따르다", e:"She followed in her mother's footsteps and became a doctor."},
+    {i:"for the time being", m:"당분간", e:"We'll stay here for the time being."},
+    {i:"from scratch", m:"맨 처음부터", e:"They built the company from scratch."},
+    {i:"get a grip", m:"정신 차리다", e:"Get a grip, we can fix this."},
+    {i:"get a kick out of something", m:"즐거움을 느끼다", e:"He gets a kick out of solving puzzles."},
+    {i:"get away with murder", m:"큰 잘못을 하고도 처벌받지 않다", e:"The manager lets him get away with murder."},
+    {i:"get down to business", m:"본론으로 들어가다", e:"Let's get down to business and review the numbers."},
+    {i:"get the message", m:"의도를 이해하다", e:"I think he finally got the message."},
+    {i:"get the picture", m:"상황을 이해하다", e:"I think you get the picture now."},
+    {i:"get to the bottom of", m:"진상을 규명하다", e:"We need to get to the bottom of this issue."},
+    {i:"get up on the wrong side of the bed", m:"기분 안 좋게 하루를 시작하다", e:"He must have gotten up on the wrong side of the bed today."},
+    {i:"give it a shot", m:"시도해보다", e:"I've never tried it, but I'll give it a shot."},
+    {i:"give someone a hand", m:"도와주다", e:"Could you give me a hand with these boxes?"},
+    {i:"go against the grain", m:"일반적인 흐름에 반하다", e:"Her decision went against the grain of tradition."},
+    {i:"go down the drain", m:"허사가 되다", e:"All our planning went down the drain."},
+    {i:"go out on a limb", m:"위험을 무릅쓰다", e:"I'll go out on a limb and say we'll finish early."},
+    {i:"go with the flow", m:"흐름에 맡기다", e:"He just goes with the flow at work."},
+    {i:"grasp at straws", m:"지푸라기라도 잡다", e:"At this point, he's just grasping at straws."},
+    {i:"green with envy", m:"몹시 부러워하는", e:"Her friends were green with envy over the new car."},
+    {i:"hands down", m:"단연코", e:"This is, hands down, the best restaurant in town."},
+    {i:"have a change of heart", m:"마음이 바뀌다", e:"She had a change of heart and decided to stay."},
+    {i:"have a lot on your plate", m:"할 일이 많다", e:"I can't help right now; I have a lot on my plate."},
+    {i:"have an ace up your sleeve", m:"비책을 갖고 있다", e:"Don't worry, I have an ace up my sleeve."},
+    {i:"have second thoughts", m:"다시 생각해보다", e:"I'm having second thoughts about the trip."},
+    {i:"head over heels", m:"깊이 사랑에 빠진", e:"They fell head over heels for each other."},
+    {i:"hit close to home", m:"절실히 와닿는", e:"That story hit close to home for many of us."},
+    {i:"hit rock bottom", m:"바닥을 치다", e:"His career hit rock bottom that year."},
+    {i:"hold your tongue", m:"말을 참다", e:"She held her tongue during the argument."},
+    {i:"in a pickle", m:"곤란한 상황에 처한", e:"We're in a pickle without the right documents."},
+    {i:"in the heat of the moment", m:"흥분한 순간에", e:"He said it in the heat of the moment."},
+    {i:"in the nick of time", m:"아슬아슬하게 시간 맞춰", e:"We arrived in the nick of time."},
+    {i:"in the works", m:"진행 중인", e:"A new policy is in the works."},
+    {i:"it takes two to tango", m:"둘 다 책임이 있다", e:"Don't blame only him; it takes two to tango."},
+    {i:"jump at the chance", m:"기회를 놓치지 않고 잡다", e:"She jumped at the chance to study abroad."},
+    {i:"jump out of your skin", m:"깜짝 놀라다", e:"The loud noise made me jump out of my skin."},
+    {i:"jump through hoops", m:"까다로운 절차를 거치다", e:"We had to jump through hoops to get the visa."},
+    {i:"keep someone posted", m:"계속 알려주다", e:"Please keep me posted on the results."},
+    {i:"keep something at bay", m:"막아내다", e:"Regular exercise keeps stress at bay."},
+    {i:"keep tabs on", m:"감시하다", e:"The manager keeps tabs on every project."},
+    {i:"keep your fingers crossed", m:"행운을 빌다", e:"Keep your fingers crossed for good news."},
+    {i:"keep your nose to the grindstone", m:"묵묵히 일하다", e:"He keeps his nose to the grindstone every semester."},
+    {i:"kick the bucket", m:"죽다", e:"The old machine finally kicked the bucket."},
+    {i:"know something like the back of your hand", m:"매우 잘 알다", e:"She knows the city like the back of her hand."},
+    {i:"last but not least", m:"마지막이지만 중요한", e:"Last but not least, thank you all for coming."},
+    {i:"laugh something off", m:"웃어넘기다", e:"He laughed off the criticism."},
+    {i:"leave no stone unturned", m:"백방으로 노력하다", e:"The team left no stone unturned in their research."},
+    {i:"let off the hook", m:"책임을 면해주다", e:"The teacher let him off the hook this time."},
+    {i:"let the chips fall where they may", m:"결과에 연연하지 않다", e:"Just present the facts and let the chips fall where they may."},
+    {i:"lighten up", m:"가볍게 생각해라", e:"Lighten up, it's just a joke."},
+    {i:"like clockwork", m:"정확하게, 순조롭게", e:"The schedule ran like clockwork."},
+    {i:"live and learn", m:"살다 보면 배우게 마련이다", e:"I made a mistake, but live and learn."},
+    {i:"a long shot", m:"가능성이 희박한 시도", e:"Winning the scholarship is a long shot, but worth trying."},
+    {i:"look on the bright side", m:"긍정적으로 보다", e:"Try to look on the bright side of things."},
+    {i:"lose your touch", m:"감각을 잃다", e:"I think I'm losing my touch with cooking."},
+    {i:"a lost cause", m:"가망 없는 일", e:"Trying to convince him seems like a lost cause."},
+    {i:"make ends meet", m:"겨우 생계를 유지하다", e:"They struggle to make ends meet on one salary."},
+    {i:"make headway", m:"진전을 보이다", e:"We're finally making headway on the project."},
+    {i:"make or break", m:"성패를 좌우하다", e:"This presentation could make or break the deal."},
+    {i:"make up your mind", m:"결심하다", e:"You need to make up your mind soon."},
+    {i:"mum's the word", m:"비밀로 해라", e:"Mum's the word about the surprise party."},
+    {i:"neck and neck", m:"막상막하인", e:"The two candidates are neck and neck in the polls."},
+    {i:"never say never", m:"절대 안된다고 말하지 마라", e:"I never thought I'd move abroad, but never say never."},
+    {i:"no strings attached", m:"조건 없는", e:"The gift came with no strings attached."},
+    {i:"not see the forest for the trees", m:"큰 그림을 못 보다", e:"He's so focused on details he can't see the forest for the trees."},
+    {i:"off the beaten path", m:"잘 알려지지 않은", e:"We found a great cafe off the beaten path."},
+    {i:"off the cuff", m:"즉흥적으로", e:"His speech was completely off the cuff."},
+    {i:"off the hook", m:"곤경에서 벗어난", e:"She let him off the hook for being late."},
+    {i:"on a roll", m:"계속 잘 풀리는", e:"The team is on a roll this season."},
+    {i:"on edge", m:"초조한", e:"Everyone was on edge before the announcement."},
+    {i:"on second thought", m:"다시 생각해보니", e:"On second thought, let's wait until tomorrow."},
+    {i:"on the dot", m:"정각에", e:"The meeting starts at nine on the dot."},
+    {i:"on the go", m:"바쁘게 움직이는", e:"She's always on the go between meetings."},
+    {i:"on the house", m:"무료로", e:"The dessert was on the house."},
+    {i:"on the spot", m:"즉석에서", e:"He was asked to decide on the spot."},
+    {i:"once and for all", m:"영원히, 이번만은 확실히", e:"Let's settle this once and for all."},
+    {i:"one in a million", m:"매우 드문", e:"A teacher like her is one in a million."},
+    {i:"out of order", m:"고장 난", e:"The elevator is out of order."},
+    {i:"out of the question", m:"불가능한", e:"Skipping the exam is out of the question."},
+    {i:"over the moon", m:"매우 기쁜", e:"She was over the moon about the news."},
+    {i:"pass the buck", m:"책임을 떠넘기다", e:"Stop passing the buck and take responsibility."},
+    {i:"pay through the nose", m:"바가지를 쓰다", e:"We paid through the nose for parking downtown."},
+    {i:"play your cards right", m:"잘 처신하다", e:"If you play your cards right, you'll get the promotion."},
+    {i:"pour your heart out", m:"속마음을 다 털어놓다", e:"She poured her heart out to her best friend."},
+    {i:"pull strings", m:"연줄을 이용하다", e:"He pulled strings to get the internship."},
+    {i:"pull the plug", m:"중단시키다", e:"The investors pulled the plug on the project."},
+    {i:"push the envelope", m:"한계를 시험하다", e:"The designer loves to push the envelope."},
+    {i:"put your foot down", m:"단호하게 반대하다", e:"Her parents finally put their foot down."},
+    {i:"put your foot in your mouth", m:"실언하다", e:"He put his foot in his mouth at the dinner."},
+    {i:"quick on the uptake", m:"이해가 빠른", e:"She's quick on the uptake during lectures."},
+    {i:"rain on someone's parade", m:"흥을 깨다", e:"I hate to rain on your parade, but the venue is booked."},
+    {i:"raise the bar", m:"기준을 높이다", e:"Their performance raised the bar for everyone."},
+    {i:"rest assured", m:"안심해도 된다", e:"Rest assured, the issue has been fixed."},
+    {i:"ring true", m:"진실하게 들리다", e:"His explanation didn't quite ring true."},
+    {i:"rock the boat", m:"평지풍파를 일으키다", e:"He didn't want to rock the boat during the meeting."},
+    {i:"roll with the punches", m:"역경에 잘 대처하다", e:"You have to roll with the punches in this job."},
+    {i:"rub someone the wrong way", m:"거슬리게 하다", e:"His tone rubbed me the wrong way."},
+    {i:"run in the family", m:"집안 내력이다", e:"Musical talent runs in the family."},
+    {i:"run out of steam", m:"기력이 다하다", e:"By the third hour, the team ran out of steam."},
+    {i:"save face", m:"체면을 살리다", e:"He apologized to save face."},
+    {i:"see the light at the end of the tunnel", m:"희망이 보이다", e:"After months of work, we finally see the light at the end of the tunnel."},
+    {i:"sell like hotcakes", m:"불티나게 팔리다", e:"The new phone is selling like hotcakes."},
+    {i:"set the record straight", m:"사실을 바로잡다", e:"Let me set the record straight about what happened."},
+    {i:"shake a leg", m:"서둘러라", e:"Shake a leg, the bus is leaving!"},
+    {i:"shed light on", m:"명확히 밝히다", e:"The report shed light on the company's finances."},
+    {i:"shoot from the hip", m:"즉흥적으로 말하다", e:"He tends to shoot from the hip in interviews."},
+    {i:"shoot the breeze", m:"한담을 나누다", e:"We just sat there shooting the breeze."},
+    {i:"show your true colors", m:"본색을 드러내다", e:"He finally showed his true colors during the crisis."},
+    {i:"sink or swim", m:"죽기 살기로", e:"It's sink or swim for the new employees."},
+    {i:"sleep on it", m:"하룻밤 자며 생각해보다", e:"I'll sleep on it and let you know tomorrow."},
+    {i:"so far so good", m:"지금까지는 괜찮다", e:"So far so good with the new schedule."},
+    {i:"spread yourself too thin", m:"너무 많은 일을 벌이다", e:"She's spreading herself too thin with three jobs."},
+    {i:"stand your ground", m:"입장을 고수하다", e:"He stood his ground during the debate."},
+    {i:"stick to your guns", m:"소신을 굽히지 않다", e:"Despite criticism, she stuck to her guns."},
+    {i:"straight from the horse's mouth", m:"당사자에게 직접 들은", e:"I heard it straight from the horse's mouth."},
+    {i:"take a rain check", m:"다음을 기약하다", e:"Can I take a rain check on dinner tonight?"},
+    {i:"take it easy", m:"쉬엄쉬엄 해라", e:"Take it easy, you've been working too hard."},
+    {i:"take it for granted", m:"당연하게 여기다", e:"Don't take your health for granted."},
+    {i:"take the plunge", m:"과감히 시작하다", e:"They finally took the plunge and bought a house."},
+    {i:"talk someone into something", m:"설득해서 ~하게 하다", e:"She talked him into joining the club."},
+    {i:"the calm before the storm", m:"폭풍 전야", e:"The office was quiet — the calm before the storm."},
+    {i:"throw a wrench in the works", m:"일을 방해하다", e:"The delay threw a wrench in the works."},
+    {i:"tie the knot", m:"결혼하다", e:"They tied the knot last spring."},
+    {i:"tighten your belt", m:"허리띠를 졸라매다", e:"We need to tighten our belts this month."},
+    {i:"to each his own", m:"사람마다 다르다", e:"I don't like spicy food, but to each his own."},
+    {i:"to no avail", m:"헛되이", e:"We searched for hours, to no avail."},
+    {i:"too many cooks spoil the broth", m:"사공이 많으면 배가 산으로 간다", e:"With five managers on one task, too many cooks spoil the broth."},
+    {i:"touch base", m:"연락하다", e:"Let's touch base next week."},
+    {i:"turn over a new leaf", m:"새 사람이 되다", e:"He decided to turn over a new leaf this year."},
+    {i:"turn the tables", m:"형세를 뒤집다", e:"Her quick response turned the tables in the debate."},
+    {i:"under your belt", m:"경험으로 갖춘", e:"With two internships under her belt, she felt confident."},
+    {i:"up to speed", m:"최신 상황을 파악한", e:"Let me get you up to speed on the project."},
+    {i:"up your alley", m:"적성/취향에 맞는", e:"This job seems right up your alley."},
+    {i:"walk on eggshells", m:"조심스럽게 행동하다", e:"We're walking on eggshells around the new boss."},
+    {i:"water under the bridge", m:"이미 지나간 일", e:"That argument is water under the bridge now."},
+    {i:"wear two hats", m:"두 가지 역할을 하다", e:"She wears two hats as both manager and designer."},
+    {i:"weather the storm", m:"어려움을 견뎌내다", e:"The company weathered the storm during the recession."},
+    {i:"wing it", m:"즉흥적으로 하다", e:"I didn't prepare slides, so I'll just wing it."},
+    {i:"word of mouth", m:"입소문", e:"The restaurant grew popular through word of mouth."},
+    {i:"work like a charm", m:"효과가 아주 좋다", e:"The new method worked like a charm."},
+    {i:"wouldn't be caught dead", m:"절대 하지 않을", e:"He wouldn't be caught dead wearing that."},
+    {i:"year in, year out", m:"해마다", e:"She volunteers there, year in, year out."},
+    {i:"zero in on", m:"집중하다", e:"The detective zeroed in on a suspect."},
+    {i:"add up", m:"이치에 맞다", e:"His story doesn't add up."},
+    {i:"all in a day's work", m:"늘 있는 일", e:"Handling complaints is all in a day's work for her."},
+    {i:"at a loss for words", m:"할 말을 잃은", e:"I was at a loss for words after the news."},
+    {i:"at the end of the day", m:"결국에는", e:"At the end of the day, it's your decision."},
+    {i:"at your fingertips", m:"손쉽게 이용 가능한", e:"With this app, information is at your fingertips."},
+    {i:"back and forth", m:"왔다 갔다", e:"They went back and forth over the price."},
+    {i:"back on your feet", m:"다시 회복한", e:"It took months, but he's back on his feet now."},
+    {i:"break out in a cold sweat", m:"식은땀을 흘리다", e:"She broke out in a cold sweat before the exam."},
+    {i:"bring something to light", m:"밝혀내다", e:"The investigation brought new facts to light."},
+    {i:"cast a shadow over", m:"그늘을 드리우다", e:"The scandal cast a shadow over the company."},
+    {i:"catch your breath", m:"숨을 고르다", e:"Let's stop here to catch our breath."},
+    {i:"chip in", m:"십시일반으로 돈을 보태다", e:"Everyone chipped in to buy the gift."},
+    {i:"come in handy", m:"유용하게 쓰이다", e:"This tool will come in handy later."},
+    {i:"cross your fingers", m:"행운을 빌다", e:"I'm crossing my fingers for good results."},
+    {i:"cut it close", m:"시간이 빠듯하다", e:"We cut it close getting to the airport."},
+    {i:"dawn on someone", m:"문득 깨닫다", e:"It suddenly dawned on me what he meant."},
+    {i:"dead in the water", m:"가망이 없는", e:"The negotiations are dead in the water."},
+    {i:"dig deep", m:"최선을 다하다", e:"The team had to dig deep to win."},
+    {i:"drop by", m:"잠깐 들르다", e:"Feel free to drop by anytime."},
+    {i:"easier said than done", m:"말은 쉽지만 행동은 어렵다", e:"Losing weight is easier said than done."},
+    {i:"eat humble pie", m:"굴욕을 감수하다", e:"He had to eat humble pie after his prediction failed."},
+    {i:"face value", m:"액면 그대로", e:"Don't take his comment at face value."},
+    {i:"fall flat", m:"완전히 실패하다", e:"The joke fell flat in the meeting."},
+    {i:"far-fetched", m:"억지스러운", e:"His excuse sounded far-fetched."},
+    {i:"feel free", m:"편하게 ~해라", e:"Feel free to ask questions anytime."},
+    {i:"fend for yourself", m:"스스로 해결하다", e:"Once you graduate, you'll have to fend for yourself."},
+    {i:"first things first", m:"중요한 것부터 먼저", e:"First things first, let's check the budget."},
+    {i:"flesh out", m:"구체화하다", e:"We need to flesh out the proposal."},
+    {i:"follow your gut", m:"직감을 따르다", e:"Sometimes you just have to follow your gut."},
+    {i:"for good", m:"영원히", e:"He left the city for good."},
+    {i:"get a move on", m:"서두르다", e:"Get a move on, we're going to be late."},
+    {i:"get wind of", m:"낌새를 채다", e:"She got wind of the plan before it was announced."},
+    {i:"give someone the benefit of the doubt", m:"선의로 해석해주다", e:"I'll give him the benefit of the doubt this time."},
+    {i:"go above and beyond", m:"기대 이상으로 하다", e:"She always goes above and beyond for her clients."},
+    {i:"go down in history", m:"역사에 남다", e:"This decision will go down in history."},
+    {i:"go through the motions", m:"형식적으로 하다", e:"He was just going through the motions at work."},
+    {i:"go to great lengths", m:"갖은 노력을 하다", e:"They went to great lengths to keep it a secret."},
+    {i:"hands-on", m:"직접 해보는", e:"The course offers hands-on training."},
+    {i:"hang by a thread", m:"위태로운 상태에 있다", e:"His job was hanging by a thread."},
+    {i:"a hard and fast rule", m:"변경 불가능한 규칙", e:"There's no hard and fast rule about this."},
+    {i:"hard pressed", m:"매우 힘든 상황의", e:"I'd be hard pressed to finish by Friday."},
+    {i:"have a heart", m:"인정을 베풀어라", e:"Have a heart and give him another chance."},
+    {i:"have your work cut out for you", m:"힘든 일이 기다리고 있다", e:"You'll have your work cut out for you with this project."},
+    {i:"heads or tails", m:"앞면이냐 뒷면이냐", e:"Let's flip a coin: heads or tails?"},
+    {i:"hit home", m:"절실히 와닿다", e:"His words really hit home."},
+    {i:"hold water", m:"이치에 맞다", e:"That argument doesn't hold water."},
+    {i:"hold your breath", m:"숨죽이고 기다리다", e:"Don't hold your breath waiting for a reply."},
+    {i:"in a heartbeat", m:"즉시", e:"I'd help you in a heartbeat."},
+    {i:"in black and white", m:"명확하게(문서로)", e:"Get the agreement in black and white."},
+    {i:"in full swing", m:"한창 진행 중인", e:"The festival was in full swing by noon."},
+    {i:"in light of", m:"~을 고려하여", e:"In light of the weather, the event was postponed."},
+    {i:"in one's shoes", m:"입장에서", e:"Try putting yourself in her shoes."},
+    {i:"in the same breath", m:"동시에, 모순되게", e:"He praised the plan and criticized it in the same breath."},
+    {i:"it's a small world", m:"세상 참 좁다", e:"We met again in another country — it's a small world."},
+    {i:"jack of all trades", m:"다재다능한 사람", e:"He's a jack of all trades around the office."},
+    {i:"keep your cool", m:"침착함을 유지하다", e:"She kept her cool during the emergency."},
+    {i:"lay it on the line", m:"솔직하게 말하다", e:"He laid it on the line about the budget cuts."},
+    {i:"leave someone in the dark", m:"알리지 않다", e:"They left us in the dark about the changes."},
+    {i:"let your hair down", m:"편하게 즐기다", e:"It's the weekend, let your hair down."},
+    {i:"line of work", m:"직종", e:"What line of work are you in?"},
+    {i:"live up to expectations", m:"기대에 부응하다", e:"The movie lived up to expectations."},
+    {i:"look forward to", m:"기대하다", e:"I look forward to hearing from you."},
+    {i:"lose track of time", m:"시간 가는 줄 모르다", e:"I lost track of time while reading."},
+    {i:"make a scene", m:"소란을 피우다", e:"Please don't make a scene in public."},
+    {i:"make do with", m:"~으로 그럭저럭 해결하다", e:"We'll have to make do with what we have."},
+    {i:"make the cut", m:"선발되다", e:"Only ten applicants made the cut."},
+    {i:"make up for lost time", m:"허비한 시간을 만회하다", e:"They worked overtime to make up for lost time."},
+    {i:"miss out on", m:"놓치다", e:"Don't miss out on this opportunity."},
+    {i:"mixed feelings", m:"복잡한 심정", e:"I have mixed feelings about the move."},
+    {i:"money doesn't grow on trees", m:"돈이 거저 생기는 게 아니다", e:"Be careful with spending — money doesn't grow on trees."},
+    {i:"more than meets the eye", m:"보이는 것 이상의 무언가가 있는", e:"There's more to this story than meets the eye."},
+    {i:"move heaven and earth", m:"갖은 노력을 다하다", e:"She moved heaven and earth to find a cure."},
+    {i:"needless to say", m:"말할 필요도 없이", e:"Needless to say, we were thrilled."},
+    {i:"nip something in the bud", m:"싹을 자르다", e:"The teacher nipped the problem in the bud."},
+    {i:"no offense", m:"기분 나쁘게 듣지 마", e:"No offense, but I disagree."},
+    {i:"not have a leg to stand on", m:"근거가 전혀 없다", e:"Without evidence, he doesn't have a leg to stand on."},
+    {i:"off the top of your head", m:"즉석에서, 기억나는 대로", e:"Off the top of my head, I can think of three reasons."},
+    {i:"on a tight budget", m:"빠듯한 예산으로", e:"We're traveling on a tight budget."},
+    {i:"on the contrary", m:"반대로", e:"On the contrary, the results were excellent."},
+    {i:"on the spur of the moment", m:"즉흥적으로", e:"They decided to travel on the spur of the moment."},
+    {i:"once bitten, twice shy", m:"자라 보고 놀란 가슴 솥뚜껑 보고 놀란다", e:"He's cautious now — once bitten, twice shy."},
+    {i:"open a can of worms", m:"골치 아픈 문제를 일으키다", e:"Bringing up that topic opened a can of worms."},
+    {i:"out of character", m:"평소와 다른", e:"Yelling like that was out of character for him."},
+    {i:"out of the loop", m:"정보에서 소외된", e:"I've been out of the loop since I was on leave."},
+    {i:"over the top", m:"지나친, 과한", e:"The decorations were a bit over the top."},
+    {i:"par excellence", m:"단연 최고의", e:"She is a leader par excellence."},
+    {i:"pass with flying colors", m:"우수한 성적으로 통과하다", e:"He passed the exam with flying colors."},
+    {i:"pick up the pace", m:"속도를 높이다", e:"We need to pick up the pace to finish on time."},
+    {i:"pick up the slack", m:"부족한 부분을 메우다", e:"She picked up the slack while he was out sick."},
+    {i:"play it safe", m:"안전하게 행동하다", e:"Let's play it safe and double-check the numbers."},
+    {i:"point blank", m:"직설적으로", e:"He told her point blank that he disagreed."},
+    {i:"pros and cons", m:"장단점", e:"Let's weigh the pros and cons before deciding."},
+    {i:"put it bluntly", m:"직설적으로 말하면", e:"To put it bluntly, the plan failed."},
+    {i:"put the cart before the horse", m:"일의 순서가 뒤바뀐", e:"Buying furniture before signing the lease is putting the cart before the horse."},
+    {i:"put two and two together", m:"종합해서 추리하다", e:"She put two and two together and figured out the surprise."},
+    {i:"quality over quantity", m:"양보다 질", e:"When it comes to writing, focus on quality over quantity."},
+    {i:"a quick fix", m:"임시방편", e:"There's no quick fix for this problem."},
+    {i:"read someone like a book", m:"속을 훤히 들여다보다", e:"His mother can read him like a book."},
+    {i:"a red flag", m:"위험 신호", e:"His sudden silence was a red flag."},
+    {i:"red tape", m:"관료적 절차", e:"The application got stuck in red tape."},
+    {i:"right off the bat", m:"즉시, 바로", e:"He impressed everyone right off the bat."},
+    {i:"run-of-the-mill", m:"평범한", e:"It was just a run-of-the-mill meeting."},
+    {i:"save for a rainy day", m:"만일을 위해 저축하다", e:"She saves part of her salary for a rainy day."},
+    {i:"scratch the surface", m:"수박 겉핥기로 하다", e:"This report only scratches the surface of the issue."},
+    {i:"second nature", m:"몸에 밴 습관", e:"Driving has become second nature to her."},
+    {i:"see red", m:"매우 화가 나다", e:"He saw red when he heard the news."},
+    {i:"set in stone", m:"변경 불가능한", e:"The schedule isn't set in stone yet."},
+    {i:"set the stage for", m:"~을 위한 발판을 마련하다", e:"The discovery set the stage for further research."},
+    {i:"settle the score", m:"빚을 갚다, 복수하다", e:"They met again to settle the score."},
+    {i:"sit tight", m:"가만히 기다리다", e:"Sit tight, the results will be out soon."},
+    {i:"slip my mind", m:"깜빡 잊다", e:"Sorry, your birthday completely slipped my mind."},
+    {i:"spread the word", m:"소문을 퍼뜨리다", e:"Please spread the word about the event."},
+    {i:"stand out", m:"두드러지다", e:"Her design really stands out."},
+    {i:"step up to the plate", m:"책임을 떠맡다", e:"Someone needs to step up to the plate."},
+    {i:"stick out like a sore thumb", m:"눈에 띄게 다르다", e:"Wearing a suit there, he stuck out like a sore thumb."},
+    {i:"straighten things out", m:"문제를 바로잡다", e:"We need to straighten things out before the meeting."},
+    {i:"take a back seat", m:"뒷전으로 물러나다", e:"She took a back seat and let her colleague lead."},
+    {i:"take after", m:"닮다", e:"He really takes after his father."},
+    {i:"take for instance", m:"예를 들면", e:"Take for instance the way prices have changed."},
+    {i:"take the edge off", m:"긴장을 누그러뜨리다", e:"A short walk took the edge off her nerves."},
+    {i:"talk shop", m:"업무 얘기를 하다", e:"They couldn't stop talking shop at the party."},
+    {i:"test the waters", m:"미리 알아보다", e:"The company tested the waters with a small launch."},
+    {i:"the more, the merrier", m:"많을수록 좋다", e:"Bring your friends — the more, the merrier."},
+    {i:"there's no place like home", m:"집만 한 곳이 없다", e:"After the trip, she said there's no place like home."},
+    {i:"through and through", m:"철저하게, 완전히", e:"He's a professional through and through."},
+    {i:"time will tell", m:"시간이 지나면 알게 될 것이다", e:"Whether the plan works, only time will tell."},
+    {i:"to a fault", m:"지나치게", e:"He's generous to a fault."},
+    {i:"to the letter", m:"정확하게, 글자 그대로", e:"She followed the instructions to the letter."},
+    {i:"touch and go", m:"일촉즉발의", e:"The situation in the hospital was touch and go."},
+    {i:"under your nose", m:"바로 코앞에", e:"The keys were right under your nose."},
+    {i:"up and running", m:"정상적으로 가동 중인", e:"The new system is finally up and running."},
+    {i:"up to date", m:"최신의", e:"Make sure your software is up to date."},
+    {i:"an uphill battle", m:"힘겨운 싸움", e:"Getting the funding approved was an uphill battle."},
+    {i:"wait and see", m:"지켜보다", e:"We'll just have to wait and see what happens."},
+    {i:"weigh your options", m:"선택지를 따져보다", e:"Take time to weigh your options before deciding."},
+    {i:"when it rains, it pours", m:"엎친 데 덮친 격", e:"First the car broke down, then the rent went up — when it rains, it pours."},
+    {i:"whet your appetite", m:"흥미를 돋우다", e:"The trailer whetted my appetite for the movie."},
+    {i:"wishful thinking", m:"희망 사항일 뿐인 생각", e:"Hoping for a raise without asking is just wishful thinking."},
+    {i:"word for word", m:"한 자도 틀리지 않고", e:"She memorized the speech word for word."},
+    {i:"work your magic", m:"솜씨를 발휘하다", e:"Let the designer work her magic on the layout."},
+    {i:"worth its weight in gold", m:"매우 귀중한", e:"A good mentor is worth their weight in gold."},
+    {i:"you bet", m:"물론이지", e:"\"Are you coming?\" \"You bet!\""},
+    {i:"you can't have it both ways", m:"두 가지를 동시에 가질 수는 없다", e:"You can't have it both ways — choose one."},
+    {i:"a stone's throw away", m:"매우 가까운", e:"The station is just a stone's throw away."},
+    {i:"above board", m:"정당한, 떳떳한", e:"The whole deal was completely above board."},
+    {i:"across the board", m:"전반적으로", e:"Prices rose across the board this year."},
+    {i:"add up to", m:"합쳐서 ~이 되다", e:"All these small expenses add up to a lot."},
+    {i:"ahead of schedule", m:"예정보다 빨리", e:"The project finished ahead of schedule."},
+    {i:"all the rage", m:"대유행인", e:"This style was all the rage last year."},
+    {i:"around the clock", m:"24시간 내내", e:"The hospital staff works around the clock."},
+    {i:"as luck would have it", m:"운 좋게도", e:"As luck would have it, the rain stopped just in time."},
+    {i:"as a matter of fact", m:"사실은", e:"As a matter of fact, I was about to call you."},
+    {i:"at any rate", m:"어쨌든", e:"At any rate, we should finish this today."},
+    {i:"at first glance", m:"언뜻 보기에", e:"At first glance, the data looked accurate."},
+    {i:"at large", m:"전반적으로", e:"The public at large supports the policy."},
+    {i:"at odds with", m:"~와 충돌하는", e:"His opinion is at odds with the committee's."},
+    {i:"at stake", m:"위태로운, 걸려있는", e:"A lot of money is at stake in this deal."},
+    {i:"back in the day", m:"예전에는", e:"Back in the day, people wrote letters instead of emails."},
+    {i:"bear in mind", m:"명심하다", e:"Bear in mind that the deadline is Friday."},
+    {i:"beyond a shadow of a doubt", m:"의심의 여지 없이", e:"He proved his innocence beyond a shadow of a doubt."},
+    {i:"beyond belief", m:"믿을 수 없을 정도로", e:"The view was beautiful beyond belief."},
+    {i:"by leaps and bounds", m:"급속도로", e:"Her English improved by leaps and bounds."},
+    {i:"by no means", m:"결코 ~이 아닌", e:"This is by no means an easy task."},
+    {i:"call it quits", m:"그만두다", e:"After years of trying, they decided to call it quits."},
+    {i:"catch up on", m:"밀린 것을 따라잡다", e:"I need to catch up on my reading."},
+    {i:"chalk it up to", m:"~탓으로 돌리다", e:"Let's chalk it up to bad luck."},
+    {i:"come to a head", m:"위기가 절정에 달하다", e:"Tensions finally came to a head at the meeting."},
+    {i:"come to light", m:"밝혀지다", e:"New evidence came to light during the trial."},
+    {i:"cut and dried", m:"이미 정해진, 명백한", e:"The decision isn't quite cut and dried yet."},
+    {i:"the dawn of a new era", m:"새 시대의 시작", e:"The invention marked the dawn of a new era."},
+    {i:"down the line", m:"나중에, 장차", e:"We'll deal with that issue down the line."},
+    {i:"draw a parallel", m:"유사점을 끌어내다", e:"The professor drew a parallel between the two events."},
+    {i:"drum up support", m:"지지를 모으다", e:"The candidate tried to drum up support before the election."},
+    {i:"end up", m:"결국 ~하게 되다", e:"They ended up staying for dinner."},
+    {i:"fall back on", m:"~에 의지하다", e:"It's good to have savings to fall back on."},
+    {i:"firsthand experience", m:"직접 경험", e:"She has firsthand experience working abroad."},
+    {i:"for that matter", m:"그 문제에 관해서는", e:"I don't like coffee, or tea for that matter."},
+    {i:"get a foot in the door", m:"발판을 마련하다", e:"The internship helped him get a foot in the door."},
+    {i:"get the wrong idea", m:"오해하다", e:"Don't get the wrong idea, I was just helping."},
+    {i:"give and take", m:"상호 양보", e:"A good relationship needs give and take."},
+    {i:"give rise to", m:"야기하다", e:"The policy gave rise to widespread criticism."},
+    {i:"go hand in hand", m:"밀접한 관련이 있다", e:"Hard work and success go hand in hand."},
+    {i:"go off on a tangent", m:"주제에서 벗어나다", e:"He went off on a tangent during the lecture."},
+    {i:"go out of your way", m:"일부러 애써서 하다", e:"She went out of her way to help us."},
+    {i:"go to waste", m:"낭비되다", e:"Don't let the leftover food go to waste."},
+    {i:"grasp the concept", m:"개념을 이해하다", e:"Students struggled to grasp the concept at first."},
+    {i:"groundbreaking", m:"획기적인", e:"The study was groundbreaking in its field."},
+    {i:"hands tied", m:"어쩔 도리가 없는", e:"I'd love to help, but my hands are tied."},
+    {i:"hard to come by", m:"구하기 힘든", e:"Good jobs are hard to come by these days."},
+    {i:"hit a snag", m:"차질이 생기다", e:"The plan hit a snag at the last minute."},
+    {i:"hold off on", m:"~을 미루다", e:"Let's hold off on the announcement for now."},
+    {i:"hold your own", m:"자기 몫을 잘 해내다", e:"She held her own in the debate."},
+    {i:"in a bind", m:"곤경에 처한", e:"We're in a bind without the right equipment."},
+    {i:"in due course", m:"적절한 때에", e:"You'll receive the results in due course."},
+    {i:"in effect", m:"사실상, 시행 중인", e:"The new rule is now in effect."},
+    {i:"in essence", m:"본질적으로", e:"In essence, the two plans are the same."},
+    {i:"in retrospect", m:"돌이켜보면", e:"In retrospect, we should have planned earlier."},
+    {i:"in the running", m:"경쟁 중인, 가능성이 있는", e:"She's still in the running for the scholarship."},
+    {i:"keep pace with", m:"보조를 맞추다", e:"Production couldn't keep pace with demand."},
+    {i:"keep someone in the loop", m:"계속 정보를 알려주다", e:"Please keep me in the loop about any changes."},
+    {i:"land on your feet", m:"곤경에서 잘 빠져나오다", e:"Despite the setback, he landed on his feet."},
+    {i:"last resort", m:"최후의 수단", e:"Surgery was the last resort."},
+    {i:"lay the groundwork", m:"기반을 마련하다", e:"This meeting will lay the groundwork for future talks."},
+    {i:"leave a mark", m:"깊은 인상을 남기다", e:"Her performance left a mark on the audience."},
+    {i:"let alone", m:"~은커녕", e:"I can't afford a car, let alone a house."},
+    {i:"look down on", m:"얕보다", e:"He shouldn't look down on others' opinions."},
+    {i:"lose sight of", m:"잊다, 놓치다", e:"Don't lose sight of your original goal."},
+    {i:"make a case for", m:"~을 옹호하다", e:"She made a strong case for the new policy."},
+    {i:"make sense of", m:"이해하다", e:"I couldn't make sense of the instructions."},
+    {i:"a match made in heaven", m:"천생연분", e:"They seem like a match made in heaven."},
+    {i:"measure up to", m:"~에 부응하다", e:"The sequel didn't measure up to the original."},
+    {i:"a mixed bag", m:"다양한 것들이 섞여 있는 것", e:"The reviews were a mixed bag."},
+    {i:"a moot point", m:"더 이상 중요하지 않은 논점", e:"Since the event is over, it's a moot point now."},
+    {i:"narrow it down", m:"범위를 좁히다", e:"We need to narrow it down to three options."},
+    {i:"no doubt", m:"의심할 여지 없이", e:"No doubt, this was the right decision."},
+    {i:"not all it's cracked up to be", m:"소문만큼 좋지는 않은", e:"The new restaurant wasn't all it's cracked up to be."},
+    {i:"not by a long shot", m:"전혀 아니다", e:"Are we finished? Not by a long shot."},
+    {i:"nothing short of", m:"그야말로 ~인", e:"The recovery was nothing short of a miracle."},
+    {i:"of one's own accord", m:"자발적으로", e:"He resigned of his own accord."},
+    {i:"off the record", m:"비공식적으로", e:"Let's keep this conversation off the record."},
+    {i:"on a par with", m:"~와 동등한", e:"His skills are on a par with the professionals."},
+    {i:"on behalf of", m:"~을 대표하여", e:"I'm speaking on behalf of the whole team."},
+    {i:"on the rise", m:"증가하는 추세인", e:"Energy prices are on the rise."},
+    {i:"on the verge of", m:"~의 직전에", e:"The company was on the verge of bankruptcy."},
+    {i:"one step at a time", m:"한 걸음씩", e:"Don't worry, just take it one step at a time."},
+    {i:"out of place", m:"어울리지 않는", e:"He felt out of place at the formal event."},
+    {i:"over and over", m:"반복해서", e:"She practiced the speech over and over."},
+    {i:"pave the way for", m:"~을 위한 길을 닦다", e:"The invention paved the way for modern computing."},
+    {i:"pin down", m:"정확히 규명하다", e:"It's hard to pin down the exact cause."},
+    {i:"point of view", m:"관점", e:"Try to see it from her point of view."},
+    {i:"push the limits", m:"한계를 시험하다", e:"The athlete keeps pushing the limits of speed."},
+    {i:"put into perspective", m:"적절한 관점에서 보다", e:"This data puts the problem into perspective."},
+    {i:"rest on your laurels", m:"과거의 성과에 안주하다", e:"Don't rest on your laurels after one success."},
+    {i:"rise to the occasion", m:"난관에 잘 대처하다", e:"She rose to the occasion during the crisis."},
+    {i:"rule out", m:"배제하다", e:"Doctors ruled out a serious illness."},
+    {i:"set a precedent", m:"선례를 남기다", e:"The ruling set a precedent for future cases."},
+    {i:"shed new light on", m:"새로운 시각을 제공하다", e:"The findings shed new light on the disease."},
+    {i:"spell out", m:"명확히 설명하다", e:"Let me spell out exactly what's required."},
+    {i:"a step in the right direction", m:"올바른 방향으로의 진전", e:"The new policy is a step in the right direction."},
+    {i:"take stock of", m:"평가하다, 점검하다", e:"It's a good time to take stock of our progress."},
+    {i:"to date", m:"지금까지", e:"To date, no cure has been found."},
+    {i:"tip the scales", m:"결정적인 영향을 미치다", e:"Her vote tipped the scales in favor of the proposal."},
+    {i:"to top it off", m:"설상가상으로/금상첨화로", e:"And to top it off, we got a bonus."},
+    {i:"trial and error", m:"시행착오", e:"She learned the skill through trial and error."},
+    {i:"turn a corner", m:"전환점을 맞다", e:"The economy seems to be turning a corner."},
+    {i:"under construction", m:"공사 중인", e:"The new bridge is still under construction."},
+    {i:"up in arms", m:"격분한", e:"Residents were up in arms about the new tax."},
+    {i:"the upper hand", m:"우위", e:"The negotiator had the upper hand."},
+    {i:"weigh in on", m:"의견을 내다", e:"Experts weighed in on the debate."},
+    {i:"with all due respect", m:"외람되지만", e:"With all due respect, I disagree with that plan."}
+  ];
+
+  const SET_SIZE = 30;
+  const TOTAL_DAYS = Math.ceil(IDIOMS.length / SET_SIZE);
+  const STORAGE_KEY = 'toefl-idiom-progress';
+
+  let state = { knownIds: [], currentDay: 0 };
+  const app = document.getElementById('idiom-app');
+
+  function dayIdiomIndices(day) {
+    const start = (day * SET_SIZE) % IDIOMS.length;
+    const indices = [];
+    for (let k = 0; k < SET_SIZE; k++) {
+      indices.push((start + k) % IDIOMS.length);
+    }
+    return indices;
+  }
+
+  async function loadState() {
+    try {
+      const res = await window.storage.get(STORAGE_KEY);
+      if (res && res.value) {
+        const parsed = JSON.parse(res.value);
+        state.knownIds = parsed.knownIds || [];
+        state.currentDay = parsed.currentDay || 0;
+      }
+    } catch (e) {}
+  }
+
+  async function saveState() {
+    try {
+      await window.storage.set(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function render() {
+    const indices = dayIdiomIndices(state.currentDay);
+    const knownCount = indices.filter(idx => state.knownIds.includes(idx)).length;
+    const pct = Math.round((knownCount / SET_SIZE) * 100);
+
+    let nav = '';
+    for (let d = 0; d < TOTAL_DAYS; d++) {
+      nav += `<button class="nav-btn ${d === state.currentDay ? 'active' : ''}" data-day="${d}">Day ${d + 1}</button>`;
+    }
+
+    let cards = '';
+    indices.forEach((idx, pos) => {
+      const item = IDIOMS[idx];
+      const known = state.knownIds.includes(idx);
+      cards += `
+        <div class="idiom-card ${known ? 'known' : ''}" data-idx="${idx}">
+          <span class="num">${String(pos + 1).padStart(2, '0')}</span>
+          <p class="idiom-headline">${item.i}</p>
+          <p class="hint">탭해서 뜻 보기</p>
+          <p class="idiom-meaning">${item.m}</p>
+          <p class="idiom-example">"${item.e}"</p>
+          <button class="mark-btn" data-idx="${idx}">${known ? '암기 완료 ✓' : '암기 완료로 표시'}</button>
+        </div>`;
+    });
+
+    app.innerHTML = `
+      <div class="deck-header">
+        <div>
+          <p class="deck-title">TOEFL ITP 숙어 단어장</p>
+          <p class="deck-sub">하루 30개 · 총 ${IDIOMS.length}개 · ${TOTAL_DAYS}일 분량</p>
+        </div>
+        <span class="day-tab">DAY ${state.currentDay + 1} / ${TOTAL_DAYS}</span>
+      </div>
+      <div class="progress-row">
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <span class="progress-label">${knownCount}/${SET_SIZE}</span>
+      </div>
+      <div class="nav-row">${nav}</div>
+      <div class="card-grid">${cards}</div>
+      <div class="footer-row">
+        <span class="deck-sub" style="margin:0">카드를 클릭하면 뜻과 예문이 나와요.</span>
+        <button class="reset-link" id="reset-btn">진행 상황 초기화</button>
+      </div>
+    `;
+
+    app.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.currentDay = parseInt(btn.dataset.day, 10);
+        saveState();
+        render();
+      });
+    });
+
+    app.querySelectorAll('.idiom-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.classList.contains('mark-btn')) return;
+        card.classList.toggle('flipped');
+      });
+    });
+
+    app.querySelectorAll('.mark-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.dataset.idx, 10);
+        if (state.knownIds.includes(idx)) {
+          state.knownIds = state.knownIds.filter(i => i !== idx);
+        } else {
+          state.knownIds.push(idx);
+        }
+        saveState();
+        render();
+      });
+    });
+  }
+
+  loadState().then(render);
+})();
+</script>
+</div>
